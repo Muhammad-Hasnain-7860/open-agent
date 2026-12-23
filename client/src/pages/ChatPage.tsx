@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client.ts';
-import { getChat, listChats, listMessages, renameChat, streamMessage, type Chat, type Message } from '../api/chats.ts';
+import {
+  getChat,
+  listChats,
+  listMessages,
+  renameChat,
+  streamMessage,
+  type Chat,
+  type Message,
+} from '../api/chats.ts';
 import { readSseStream, type StreamEvent } from '../api/sse.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { AppHeader } from '../components/AppHeader.tsx';
@@ -43,6 +51,8 @@ export function ChatPage() {
   const currentChatId = useRef(chatId);
   const isNearBottomRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  const menuButtonRef: RefObject<HTMLButtonElement | null> = useRef(null);
+  const drawerRef: RefObject<HTMLElement | null> = useRef(null);
   const title = chats.find((chat) => chat.id === chatId)?.title || 'New chat';
 
   function resetAutoScroll() {
@@ -55,8 +65,11 @@ export function ChatPage() {
   }, [chatId]);
 
   useEffect(() => {
-    listChats().then(setChats)
-      .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : 'Unable to load chats.'));
+    listChats()
+      .then(setChats)
+      .catch((reason: unknown) =>
+        setError(reason instanceof ApiError ? reason.message : 'Unable to load chats.'),
+      );
   }, []);
 
   useEffect(() => {
@@ -84,10 +97,12 @@ export function ChatPage() {
                   .map((message) => [message.id, message]),
               );
               const loadedIds = new Set(loadedMessages.map((message) => message.id));
-              const latestLoadedMessages = loadedMessages.map((message) =>
-                streamedAssistantById.get(message.id) ?? message);
-              const streamedAssistantMessages = [...streamedAssistantById.values()]
-                .filter((message) => !loadedIds.has(message.id));
+              const latestLoadedMessages = loadedMessages.map(
+                (message) => streamedAssistantById.get(message.id) ?? message,
+              );
+              const streamedAssistantMessages = [...streamedAssistantById.values()].filter(
+                (message) => !loadedIds.has(message.id),
+              );
               const pendingMessages = current.filter((message) => message.id === 'assistant-pending');
               return [...latestLoadedMessages, ...streamedAssistantMessages, ...pendingMessages];
             });
@@ -119,7 +134,7 @@ export function ChatPage() {
 
   async function handleRenameChat(id: string, newTitle: string) {
     const updatedChat = await renameChat(id, newTitle);
-    setChats((current) => current.map((chat) => chat.id === id ? updatedChat : chat));
+    setChats((current) => current.map((chat) => (chat.id === id ? updatedChat : chat)));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -134,7 +149,8 @@ export function ChatPage() {
     setActiveTools([]);
     setBusy(true);
     resetAutoScroll();
-    setMessages((current) => [...current,
+    setMessages((current) => [
+      ...current,
       { id: crypto.randomUUID(), role: 'user', content },
       { id: 'assistant-pending', role: 'assistant', content: '' },
     ]);
@@ -146,10 +162,13 @@ export function ChatPage() {
         if (streamEvent.type === 'conversation') responseChatId = streamEvent.conversationId;
       }
     } catch (reason) {
-      const responseIsVisible = currentChatId.current === (responseChatId ?? submittedChatId)
-        || (responseChatId !== undefined && startedChatId.current === responseChatId);
+      const responseIsVisible =
+        currentChatId.current === (responseChatId ?? submittedChatId) ||
+        (responseChatId !== undefined && startedChatId.current === responseChatId);
       if (responseIsVisible) {
-        setError(reason instanceof ApiError ? reason.message : 'The assistant could not reply. Please try again.');
+        setError(
+          reason instanceof ApiError ? reason.message : 'The assistant could not reply. Please try again.',
+        );
         setMessages((current) => current.filter((message) => message.id !== 'assistant-pending'));
       }
     } finally {
@@ -174,13 +193,16 @@ export function ChatPage() {
 
   function refreshChat(chatId: string) {
     getChat(chatId)
-      .then((updatedChat) => setChats((current) => current.map((chat) => chat.id === chatId ? updatedChat : chat)))
+      .then((updatedChat) =>
+        setChats((current) => current.map((chat) => (chat.id === chatId ? updatedChat : chat))),
+      )
       .catch(() => {});
   }
 
   function applyEvent(event: StreamEvent, submittedChatId?: string, responseChatId?: string) {
-    const responseIsVisible = currentChatId.current === (responseChatId ?? submittedChatId)
-      || (responseChatId !== undefined && startedChatId.current === responseChatId);
+    const responseIsVisible =
+      currentChatId.current === (responseChatId ?? submittedChatId) ||
+      (responseChatId !== undefined && startedChatId.current === responseChatId);
 
     if (event.type === 'conversation') {
       if (event.conversationId === submittedChatId) {
@@ -191,13 +213,19 @@ export function ChatPage() {
         setChats((current) => {
           const sentChat = current.find((chat) => chat.id === sentChatId);
           return sentChat
-            ? [{ ...sentChat, updatedAt: new Date().toISOString() }, ...current.filter((chat) => chat.id !== sentChatId)]
+            ? [
+                { ...sentChat, updatedAt: new Date().toISOString() },
+                ...current.filter((chat) => chat.id !== sentChatId),
+              ]
             : current;
         });
         refreshChat(sentChatId);
         return;
       }
-      setChats((current) => [{ id: event.conversationId, title: event.title, updatedAt: new Date().toISOString() }, ...current]);
+      setChats((current) => [
+        { id: event.conversationId, title: event.title, updatedAt: new Date().toISOString() },
+        ...current,
+      ]);
       refreshChat(event.conversationId);
       if (!responseIsVisible) return;
       // A new conversation already shows its first message and streaming reply, so don't reload them.
@@ -205,8 +233,13 @@ export function ChatPage() {
       navigate(`/chats/${event.conversationId}`, { replace: true });
     } else if (event.type === 'token') {
       if (!responseIsVisible) return;
-      setMessages((current) => current.map((message) =>
-        message.id === 'assistant-pending' ? { ...message, content: message.content + event.text } : message));
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === 'assistant-pending'
+            ? { ...message, content: message.content + event.text }
+            : message,
+        ),
+      );
     } else if (event.type === 'tool') {
       if (!responseIsVisible) return;
       setActiveTools((current) => {
@@ -234,8 +267,9 @@ export function ChatPage() {
         return [...current, reply];
       });
     } else if (event.type === 'title') {
-      setChats((current) => current.map((chat) =>
-        chat.id === event.conversationId ? { ...chat, title: event.title } : chat));
+      setChats((current) =>
+        current.map((chat) => (chat.id === event.conversationId ? { ...chat, title: event.title } : chat)),
+      );
     } else if (event.type === 'error') {
       if (!responseIsVisible) return;
       setError(event.message);
@@ -244,13 +278,97 @@ export function ChatPage() {
     }
   }
 
+  useEffect(() => {
+    const callback = (e: KeyboardEvent) => {
+      const key = e.key;
+
+      if (key === 'Escape' && sidebarOpen && window.matchMedia('(max-width: 767px)').matches) {
+        collapseSidebar();
+      }
+    };
+    window.addEventListener('keydown', callback);
+
+    return () => {
+      window.removeEventListener('keydown', callback);
+    };
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 767px)').matches) return;
+
+    if(!sidebarOpen){
+      menuButtonRef.current?.focus()
+      return 
+    } 
+
+    const timer = window.setTimeout(() => {
+      drawerRef.current?.focus();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+  if (!sidebarOpen || !window.matchMedia('(max-width: 767px)').matches) return;
+
+  function handleTab(event: KeyboardEvent) {
+    if (event.key !== 'Tab') return;
+
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+
+    const focusable = Array.from(
+      drawer.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+
+    if (focusable.length === 0) {
+      event.preventDefault();
+      drawer.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  document.addEventListener('keydown', handleTab);
+  return () => document.removeEventListener('keydown', handleTab);
+}, [sidebarOpen]);
+
   return (
-    <div className="flex h-dvh min-h-120 bg-background">
-      <ChatSidebar chats={chats} chatId={chatId} userName={user?.name} open={sidebarOpen} collapsed={sidebarCollapsed}
-        onNewChat={newChat} onRenameChat={handleRenameChat} onSignOut={() => void logout()} onClose={() => setSidebarOpen(false)}
-        onCollapse={collapseSidebar} />
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <AppHeader title={title} sidebarCollapsed={sidebarCollapsed} onMenuClick={openSidebar} messages={messages} busy={busy} />
+    <div  className="flex h-dvh min-h-120 bg-background">
+      <ChatSidebar
+        chats={chats}
+        chatId={chatId}
+        userName={user?.name}
+        open={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        drawerRef={drawerRef}
+        onNewChat={newChat}
+        onRenameChat={handleRenameChat}
+        onSignOut={() => void logout()}
+        onClose={() => setSidebarOpen(false)}
+        onCollapse={collapseSidebar}
+      />
+      <main inert={sidebarOpen && window.matchMedia('(max-width: 767px)').matches} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <AppHeader
+          title={title}
+          sidebarCollapsed={sidebarCollapsed}
+          onMenuClick={openSidebar}
+          messages={messages}
+          busy={busy}
+          menuButtonRef={menuButtonRef}
+        />
         <section
           ref={scrollContainerRef}
           className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-4 sm:px-10"
@@ -266,13 +384,31 @@ export function ChatPage() {
             lastScrollTopRef.current = scrollTop;
           }}
         >
-          <MessageList messages={messages} busy={busy} activeTools={activeTools} onSuggestion={applySuggestion} />
+          <MessageList
+            messages={messages}
+            busy={busy}
+            activeTools={activeTools}
+            onSuggestion={applySuggestion}
+          />
           <div ref={bottom} />
         </section>
         <div className="w-full px-4 pb-4 sm:px-10 sm:pb-6">
-          {error && <p role="alert" className="mx-auto mb-3 max-w-3xl px-2 text-sm text-danger">{error}</p>}
-          <MessageInput value={prompt} busy={busy} inputRef={input} voice={voice} onChange={setPrompt} onSubmit={submit} />
-          <p className="mt-3 text-center text-xs text-muted">AI can make mistakes. Check important information.</p>
+          {error && (
+            <p role="alert" className="mx-auto mb-3 max-w-3xl px-2 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <MessageInput
+            value={prompt}
+            busy={busy}
+            inputRef={input}
+            voice={voice}
+            onChange={setPrompt}
+            onSubmit={submit}
+          />
+          <p className="mt-3 text-center text-xs text-muted">
+            AI can make mistakes. Check important information.
+          </p>
         </div>
       </main>
     </div>
