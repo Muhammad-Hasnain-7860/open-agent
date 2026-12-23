@@ -1396,14 +1396,29 @@ describe('isNearBottom', () => {
 });
 
 describe('ChatPage mobile sidebar', () => {
+  beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
+
+
   it('opens the mobile sidebar when menu button is clicked', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    const menuButton = screen.getByRole('button', {
-      name: /menu/i,
-    });
+    const menuButton =screen.getByRole('button', { name: /open sidebar/i })
 
     await user.click(menuButton);
 
@@ -1416,9 +1431,17 @@ describe('ChatPage mobile sidebar', () => {
   it('closes the mobile sidebar when backdrop is clicked', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    await user.click(screen.getByRole('button', { name: /menu/i }));
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
 
     const backdrop = screen.getByRole('button', {
       name: 'Close menu',
@@ -1435,9 +1458,17 @@ describe('ChatPage mobile sidebar', () => {
   it('closes the mobile sidebar when Escape is pressed', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    await user.click(screen.getByRole('button', { name: /menu/i }));
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
 
     await user.keyboard('{Escape}');
 
@@ -1446,9 +1477,18 @@ describe('ChatPage mobile sidebar', () => {
   it('closes the mobile sidebar when New Chat is clicked', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    await user.click(screen.getByRole('button', { name: /menu/i }));
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
+    
     await user.click(screen.getByRole('button', { name: /new chat/i }));
 
     expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
@@ -1456,9 +1496,17 @@ describe('ChatPage mobile sidebar', () => {
   it('moves focus into the mobile sidebar when opened', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    await user.click(screen.getByRole('button', { name: /menu/i }));
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
 
     expect(screen.getByRole('dialog', { name: 'Chat sidebar' })).toContainElement(
       document.activeElement as HTMLElement,
@@ -1467,9 +1515,18 @@ describe('ChatPage mobile sidebar', () => {
   it('returns focus to the menu button when the mobile sidebar closes', async () => {
     const user = userEvent.setup();
 
-    render(<ChatPage />);
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
 
-    const menuButton = screen.getByRole('button', { name: /menu/i });
+    const menuButton = screen.getByRole('button', { name: /open sidebar/i })
+
 
     await user.click(menuButton);
     await user.keyboard('{Escape}');
