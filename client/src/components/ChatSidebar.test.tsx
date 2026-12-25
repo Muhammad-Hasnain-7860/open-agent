@@ -133,6 +133,7 @@ describe('ChatSidebar loading states', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
+          drawerRef={{ current: null }}
         />
       </MemoryRouter>,
     );
