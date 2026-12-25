@@ -1564,13 +1564,12 @@ describe('isNearBottom', () => {
 
 describe('ChatPage mobile sidebar', () => {
   beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
   });
-});
-
 
   it('opens the mobile sidebar when menu button is clicked', async () => {
     const user = userEvent.setup();
@@ -1585,16 +1584,15 @@ describe('ChatPage mobile sidebar', () => {
       </MemoryRouter>,
     );
 
-    const menuButton =screen.getByRole('button', { name: /open sidebar/i })
+    const menuButton = screen.getByRole('button', { name: /open sidebar/i });
 
     await user.click(menuButton);
 
     expect(
-      screen.getByRole('dialog', {
-        name: 'Chat sidebar',
-      }),
+      screen.getByRole('dialog', { name: 'Chat sidebar' }),
     ).toBeInTheDocument();
   });
+
   it('closes the mobile sidebar when backdrop is clicked', async () => {
     const user = userEvent.setup();
 
@@ -1610,18 +1608,15 @@ describe('ChatPage mobile sidebar', () => {
 
     await user.click(screen.getByRole('button', { name: /open sidebar/i }));
 
-    const backdrop = screen.getByRole('button', {
-      name: 'Close menu',
-    });
+    const backdrop = screen.getByRole('button', { name: 'Close menu' });
 
     await user.click(backdrop);
 
     expect(
-      screen.queryByRole('dialog', {
-        name: 'Chat sidebar',
-      }),
+      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
     ).not.toBeInTheDocument();
   });
+
   it('closes the mobile sidebar when Escape is pressed', async () => {
     const user = userEvent.setup();
 
@@ -1636,11 +1631,13 @@ describe('ChatPage mobile sidebar', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /open sidebar/i }));
-
     await user.keyboard('{Escape}');
 
-    expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
+    ).not.toBeInTheDocument();
   });
+
   it('closes the mobile sidebar when New Chat is clicked', async () => {
     const user = userEvent.setup();
 
@@ -1655,11 +1652,13 @@ describe('ChatPage mobile sidebar', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /open sidebar/i }));
-    
     await user.click(screen.getByRole('button', { name: /new chat/i }));
 
-    expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
+    ).not.toBeInTheDocument();
   });
+
   it('moves focus into the mobile sidebar when opened', async () => {
     const user = userEvent.setup();
 
@@ -1679,6 +1678,7 @@ describe('ChatPage mobile sidebar', () => {
       document.activeElement as HTMLElement,
     );
   });
+
   it('returns focus to the menu button when the mobile sidebar closes', async () => {
     const user = userEvent.setup();
 
@@ -1692,12 +1692,120 @@ describe('ChatPage mobile sidebar', () => {
       </MemoryRouter>,
     );
 
-    const menuButton = screen.getByRole('button', { name: /open sidebar/i })
-
+    const menuButton = screen.getByRole('button', { name: /open sidebar/i });
 
     await user.click(menuButton);
     await user.keyboard('{Escape}');
 
     expect(menuButton).toHaveFocus();
+  });
+});
+
+describe('chat loading placeholders', () => {
+  const chats = [
+    { id: 'chat-1', title: 'First', updatedAt: new Date().toISOString() },
+    { id: 'chat-2', title: 'Second', updatedAt: new Date().toISOString() },
+  ];
+
+  const chatList = () =>
+    Response.json({ success: true, data: { conversations: chats } });
+
+  const messageList = (content: string) =>
+    Response.json({
+      success: true,
+      data: { messages: [{ id: content, role: 'assistant', content }] },
+    });
+
+  const never = () => new Promise<Response>(() => {});
+
+  function renderPage(
+    path: string,
+    respond: (url: string) => Response | Promise<Response>,
+  ) {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => respond(url)));
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+            <Route path="/chats/:chatId" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
+  it('shows placeholders and one status while an existing chat loads', () => {
+    renderPage('/chats/chat-1', never);
+
+    expect(screen.getByTestId('message-placeholders')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.queryByText('What would you like to explore?')).not.toBeInTheDocument();
+  });
+
+  it('shows the welcome screen at once for a new chat', () => {
+    renderPage('/chats', never);
+
+    expect(screen.getByText('What would you like to explore?')).toBeInTheDocument();
+    expect(screen.queryByTestId('message-placeholders')).not.toBeInTheDocument();
+  });
+
+  it('replaces placeholders with the loaded messages', async () => {
+    renderPage('/chats/chat-1', (url) =>
+      url === '/api/conversation' ? chatList() : messageList('Hello there'),
+    );
+
+    expect(await screen.findByText('Hello there')).toBeInTheDocument();
+    expect(screen.queryByTestId('message-placeholders')).not.toBeInTheDocument();
+  });
+
+  it('removes placeholders and shows the error when loading fails', async () => {
+    renderPage('/chats/chat-1', (url) => {
+      if (url === '/api/conversation') return chatList();
+      throw new Error('offline');
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load messages.');
+    expect(screen.queryByTestId('message-placeholders')).not.toBeInTheDocument();
+  });
+
+  it('keeps the second chat when the first chat responds late', async () => {
+    let finishFirst: (response: Response) => void = () => {};
+    let finishSecond: (response: Response) => void = () => {};
+
+    renderPage('/chats/chat-1', (url) => {
+      if (url === '/api/conversation') return chatList();
+      if (url.includes('chat-1'))
+        return new Promise<Response>((resolve) => { finishFirst = resolve; });
+      return new Promise<Response>((resolve) => { finishSecond = resolve; });
+    });
+
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'Second' }));
+    await act(async () => finishSecond(messageList('From the second chat')));
+    await act(async () => finishFirst(messageList('From the first chat')));
+
+    expect(screen.getByText('From the second chat')).toBeInTheDocument();
+    expect(screen.queryByText('From the first chat')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('message-placeholders')).not.toBeInTheDocument();
+  });
+
+  it('removes the sidebar placeholders and shows the error when the chat list fails', async () => {
+    renderPage('/chats', () => {
+      throw new Error('offline');
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load chats.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('No chats yet')).not.toBeInTheDocument();
   });
 });
