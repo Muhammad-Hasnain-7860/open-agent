@@ -399,6 +399,23 @@ export function ChatPage() {
   document.addEventListener('keydown', handleTab);
   return () => document.removeEventListener('keydown', handleTab);
 }, [sidebarOpen]);
+
+  useEffect(()=>{
+    const media = window.matchMedia('(max-width: 767px)');
+
+    const callback = (e : MediaQueryListEvent)=>{
+      if(!e.matches){
+        setSidebarOpen(false)
+      }
+    }
+
+    media.addEventListener('change' , callback)
+
+    return ()=>{
+      media.removeEventListener('change' , callback)
+    }
+  },[])
+
 return (
   <div className="flex h-dvh min-h-120 bg-background">
     <ChatSidebar

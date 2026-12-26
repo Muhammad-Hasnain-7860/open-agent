@@ -21,7 +21,11 @@ afterEach(() => {
 });
 
 it('scrolls to loaded messages without treating the scroll promise as effect cleanup', async () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -84,7 +88,11 @@ describe('chat workspace', () => {
   }
 
   beforeEach(() => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -123,13 +131,17 @@ describe('chat workspace', () => {
   });
 
   it('updates the browser tab title when switching to another chat', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
-      if (url === '/api/conversation/chat-1/messages' || url === '/api/conversation/chat-2/messages') {
-        return Response.json({ success: true, data: { messages: [] } });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/conversation')
+          return Response.json({ success: true, data: { conversations: chats } });
+        if (url === '/api/conversation/chat-1/messages' || url === '/api/conversation/chat-2/messages') {
+          return Response.json({ success: true, data: { messages: [] } });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }),
+    );
     const user = userEvent.setup();
     renderChat('/chats/chat-1');
     await waitFor(() => expect(document.title).toBe('Trip to Kyoto · QuietChat'));
@@ -140,19 +152,25 @@ describe('chat workspace', () => {
   });
 
   it('updates the browser tab title after renaming the open chat', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/conversation/chat-1' && init?.method === 'PATCH') {
-        return Response.json({
-          success: true,
-          data: { conversation: { id: 'chat-1', title: 'Spring in Kyoto', updatedAt: new Date().toISOString() } },
-        });
-      }
-      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
-      if (url === '/api/conversation/chat-1/messages') {
-        return Response.json({ success: true, data: { messages: [] } });
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/conversation/chat-1' && init?.method === 'PATCH') {
+          return Response.json({
+            success: true,
+            data: {
+              conversation: { id: 'chat-1', title: 'Spring in Kyoto', updatedAt: new Date().toISOString() },
+            },
+          });
+        }
+        if (url === '/api/conversation')
+          return Response.json({ success: true, data: { conversations: chats } });
+        if (url === '/api/conversation/chat-1/messages') {
+          return Response.json({ success: true, data: { messages: [] } });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }),
+    );
     const user = userEvent.setup();
     renderChat('/chats/chat-1');
     await waitFor(() => expect(document.title).toBe('Trip to Kyoto · QuietChat'));
@@ -177,17 +195,20 @@ describe('chat workspace', () => {
 
   it('sends selected tools with the first message of a new chat', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/tools') return Response.json({
-        success: true, data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
-      });
+      if (url === '/api/tools')
+        return Response.json({
+          success: true,
+          data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
+        });
       if (url === '/api/conversation' && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toEqual({ content: 'Hello', disabledTools: ['calculator'] });
         return new Response(
-          'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n'
-          + 'event: done\ndata: {"messageId":"reply-1","text":"Hi","toolsUsed":[]}\n\n',
+          'event: conversation\ndata: {"conversationId":"chat-new","title":"New chat"}\n\n' +
+            'event: done\ndata: {"messageId":"reply-1","text":"Hi","toolsUsed":[]}\n\n',
         );
       }
-      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
+      if (url === '/api/conversation')
+        return Response.json({ success: true, data: { conversations: chats } });
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -206,25 +227,39 @@ describe('chat workspace', () => {
   it('saves tool changes for the selected chat and reports failed saves', async () => {
     let failSave = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/tools') return Response.json({
-        success: true, data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
-      });
+      if (url === '/api/tools')
+        return Response.json({
+          success: true,
+          data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
+        });
       if (url === '/api/conversation/chat-1/tools' && init?.method === 'PATCH') {
-        if (failSave) return Response.json({
-          success: false, message: 'Unable to save tools', error: { code: 'FAILED', details: [] },
-        }, { status: 500 });
+        if (failSave)
+          return Response.json(
+            {
+              success: false,
+              message: 'Unable to save tools',
+              error: { code: 'FAILED', details: [] },
+            },
+            { status: 500 },
+          );
         expect(JSON.parse(String(init.body))).toEqual({ disabledTools: ['calculator'] });
         return Response.json({
-          success: true, data: { conversation: { ...chats[0], disabledTools: ['calculator'] } },
+          success: true,
+          data: { conversation: { ...chats[0], disabledTools: ['calculator'] } },
         });
       }
-      if (url === '/api/conversation/chat-1') return Response.json({
-        success: true, data: { conversation: { ...chats[0], disabledTools: [] } },
-      });
-      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
-      if (url === '/api/conversation/chat-1/messages') return Response.json({
-        success: true, data: { messages: [] },
-      });
+      if (url === '/api/conversation/chat-1')
+        return Response.json({
+          success: true,
+          data: { conversation: { ...chats[0], disabledTools: [] } },
+        });
+      if (url === '/api/conversation')
+        return Response.json({ success: true, data: { conversations: chats } });
+      if (url === '/api/conversation/chat-1/messages')
+        return Response.json({
+          success: true,
+          data: { messages: [] },
+        });
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -242,19 +277,28 @@ describe('chat workspace', () => {
 
   it('waits for tool settings to save before sending a message', async () => {
     let finishSave!: (response: Response) => void;
-    const saveResponse = new Promise<Response>((resolve) => { finishSave = resolve; });
+    const saveResponse = new Promise<Response>((resolve) => {
+      finishSave = resolve;
+    });
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/tools') return Response.json({
-        success: true, data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
-      });
+      if (url === '/api/tools')
+        return Response.json({
+          success: true,
+          data: { tools: [{ name: 'calculator', description: 'Calculate numbers' }] },
+        });
       if (url === '/api/conversation/chat-1/tools' && init?.method === 'PATCH') return saveResponse;
-      if (url === '/api/conversation/chat-1') return Response.json({
-        success: true, data: { conversation: { ...chats[0], disabledTools: [] } },
-      });
-      if (url === '/api/conversation') return Response.json({ success: true, data: { conversations: chats } });
-      if (url === '/api/conversation/chat-1/messages') return Response.json({
-        success: true, data: { messages: [] },
-      });
+      if (url === '/api/conversation/chat-1')
+        return Response.json({
+          success: true,
+          data: { conversation: { ...chats[0], disabledTools: [] } },
+        });
+      if (url === '/api/conversation')
+        return Response.json({ success: true, data: { conversations: chats } });
+      if (url === '/api/conversation/chat-1/messages')
+        return Response.json({
+          success: true,
+          data: { messages: [] },
+        });
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -265,12 +309,18 @@ describe('chat workspace', () => {
     expect(await screen.findByText('Saving tools…')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Hello{Enter}');
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/conversation', expect.objectContaining({ method: 'POST' }));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/conversation',
+      expect.objectContaining({ method: 'POST' }),
+    );
 
     await act(async () => {
-      finishSave(Response.json({
-        success: true, data: { conversation: { ...chats[0], disabledTools: ['calculator'] } },
-      }));
+      finishSave(
+        Response.json({
+          success: true,
+          data: { conversation: { ...chats[0], disabledTools: ['calculator'] } },
+        }),
+      );
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled());
   });
@@ -1564,7 +1614,11 @@ describe('isNearBottom', () => {
 
 describe('ChatPage mobile sidebar', () => {
   beforeEach(() => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
@@ -1588,9 +1642,7 @@ describe('ChatPage mobile sidebar', () => {
 
     await user.click(menuButton);
 
-    expect(
-      screen.getByRole('dialog', { name: 'Chat sidebar' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Chat sidebar' })).toBeInTheDocument();
   });
 
   it('closes the mobile sidebar when backdrop is clicked', async () => {
@@ -1612,9 +1664,7 @@ describe('ChatPage mobile sidebar', () => {
 
     await user.click(backdrop);
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
   });
 
   it('closes the mobile sidebar when Escape is pressed', async () => {
@@ -1633,9 +1683,7 @@ describe('ChatPage mobile sidebar', () => {
     await user.click(screen.getByRole('button', { name: /open sidebar/i }));
     await user.keyboard('{Escape}');
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
   });
 
   it('closes the mobile sidebar when New Chat is clicked', async () => {
@@ -1654,9 +1702,7 @@ describe('ChatPage mobile sidebar', () => {
     await user.click(screen.getByRole('button', { name: /open sidebar/i }));
     await user.click(screen.getByRole('button', { name: /new chat/i }));
 
-    expect(
-      screen.queryByRole('dialog', { name: 'Chat sidebar' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
   });
 
   it('moves focus into the mobile sidebar when opened', async () => {
@@ -1699,6 +1745,152 @@ describe('ChatPage mobile sidebar', () => {
 
     expect(menuButton).toHaveFocus();
   });
+
+  it('wraps focus from the last element to the first on Tab', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+      {} as DOMRect,
+    ] as unknown as DOMRectList);
+
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
+
+    const sidebar = await screen.findByRole('dialog', {
+      name: 'Chat sidebar',
+    });
+
+    const focusable = Array.from(
+      sidebar.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    last.focus();
+    expect(last).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Tab' });
+
+    expect(first).toHaveFocus();
+  });
+
+  it('wraps focus from the first element to the last on Shift+Tab', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+      {} as DOMRect,
+    ] as unknown as DOMRectList);
+
+    render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
+
+    const sidebar = await screen.findByRole('dialog', {
+      name: 'Chat sidebar',
+    });
+
+    const focusable = Array.from(
+      sidebar.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    first.focus();
+    expect(first).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+
+    expect(last).toHaveFocus();
+  });
+
+  it('closes the mobile drawer and removes the focus trap when resized to desktop', async () => {
+    const user = userEvent.setup();
+
+    let isMobile = true;
+    const mediaQuery = new EventTarget() as MediaQueryList;
+
+    Object.defineProperties(mediaQuery, {
+      matches: { get: () => isMobile },
+      media: { value: '(max-width: 767px)' },
+      onchange: { value: null, writable: true },
+    });
+
+    vi.spyOn(window, 'matchMedia').mockReturnValue(mediaQuery);
+
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+      {} as DOMRect,
+    ] as unknown as DOMRectList);
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/chats']}>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/chats" element={<ChatPage />} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /open sidebar/i }));
+
+    const sidebar = await screen.findByRole('dialog', {
+      name: 'Chat sidebar',
+    });
+
+    const focusable = Array.from(
+      sidebar.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const main = container.querySelector('main');
+
+    expect(main).toHaveAttribute('inert');
+
+    isMobile = false;
+
+    const resizeEvent = new Event('change');
+    Object.defineProperty(resizeEvent, 'matches', { value: false });
+    mediaQuery.dispatchEvent(resizeEvent);
+
+    await waitFor(() => {
+      expect(main).not.toHaveAttribute('inert');
+      expect(screen.queryByRole('dialog', { name: 'Chat sidebar' })).not.toBeInTheDocument();
+    });
+
+    last.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(last).toHaveFocus();
+
+    first.focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(first).toHaveFocus();
+  });
 });
 
 describe('chat loading placeholders', () => {
@@ -1707,8 +1899,7 @@ describe('chat loading placeholders', () => {
     { id: 'chat-2', title: 'Second', updatedAt: new Date().toISOString() },
   ];
 
-  const chatList = () =>
-    Response.json({ success: true, data: { conversations: chats } });
+  const chatList = () => Response.json({ success: true, data: { conversations: chats } });
 
   const messageList = (content: string) =>
     Response.json({
@@ -1718,12 +1909,16 @@ describe('chat loading placeholders', () => {
 
   const never = () => new Promise<Response>(() => {});
 
-  function renderPage(
-    path: string,
-    respond: (url: string) => Response | Promise<Response>,
-  ) {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => respond(url)));
+  function renderPage(path: string, respond: (url: string) => Response | Promise<Response>) {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => respond(url)),
+    );
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
@@ -1786,8 +1981,12 @@ describe('chat loading placeholders', () => {
     renderPage('/chats/chat-1', (url) => {
       if (url === '/api/conversation') return chatList();
       if (url.includes('chat-1'))
-        return new Promise<Response>((resolve) => { finishFirst = resolve; });
-      return new Promise<Response>((resolve) => { finishSecond = resolve; });
+        return new Promise<Response>((resolve) => {
+          finishFirst = resolve;
+        });
+      return new Promise<Response>((resolve) => {
+        finishSecond = resolve;
+      });
     });
 
     await userEvent.setup().click(await screen.findByRole('link', { name: 'Second' }));
