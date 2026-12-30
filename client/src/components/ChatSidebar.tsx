@@ -75,7 +75,6 @@ export function ChatSidebar({
 
   const search = query.trim().toLowerCase();
 
-  const mobileOpen = open && window.matchMedia('(max-width: 767px)').matches;
   const visibleChats = search
     ? chats.filter((chat) =>
         (chat.title || 'New chat').toLowerCase().includes(search),
