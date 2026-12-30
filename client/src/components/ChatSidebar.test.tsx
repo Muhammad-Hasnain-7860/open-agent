@@ -13,7 +13,7 @@ describe('ChatSidebar search', () => {
   function renderSidebar() {
     return render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={chats}
           open={false}
           collapsed={false}
@@ -23,7 +23,6 @@ describe('ChatSidebar search', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={createRef<HTMLElement>()}
         />
       </MemoryRouter>,
     );
@@ -69,7 +68,7 @@ describe('ChatSidebar search', () => {
 
     render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={[
             {
               id: 'pinned-1',
@@ -86,7 +85,6 @@ describe('ChatSidebar search', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={createRef<HTMLDivElement>()}
         />
       </MemoryRouter>,
     );
@@ -108,7 +106,7 @@ describe('ChatSidebar date groups', () => {
 
       render(
         <MemoryRouter>
-          <ChatSidebar
+          <ChatSidebar drawerRef={createRef<HTMLElement>()}
             chats={[
               { id: 'today', title: 'Today chat', updatedAt: new Date(2026, 11, 21, 9, 0).toISOString() },
               {
@@ -128,7 +126,7 @@ describe('ChatSidebar date groups', () => {
             onSignOut={vi.fn()}
             onClose={vi.fn()}
             onCollapse={vi.fn()}
-            drawerRef={createRef<HTMLElement>()}
+            
           />
         </MemoryRouter>,
       );
@@ -158,7 +156,7 @@ describe('ChatSidebar pinning', () => {
   it('displays pinned chats above date groups, most recently pinned first', () => {
     render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={[
             {
               id: 'chat-1',
@@ -184,7 +182,7 @@ describe('ChatSidebar pinning', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={createRef<HTMLDivElement>()}
+          
         />
       </MemoryRouter>,
     );
@@ -210,7 +208,7 @@ describe('ChatSidebar pinning', () => {
 
     render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={[{ id: 'chat-1', title: 'Trip to Kyoto' }]}
           open={false}
           collapsed={false}
@@ -220,7 +218,7 @@ describe('ChatSidebar pinning', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={createRef<HTMLDivElement>()}
+          
         />
       </MemoryRouter>,
     );
@@ -236,7 +234,7 @@ describe('ChatSidebar pinning', () => {
 
     render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={[
             {
               id: 'chat-1',
@@ -252,7 +250,7 @@ describe('ChatSidebar pinning', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={createRef<HTMLDivElement>()}
+         
         />
       </MemoryRouter>,
     );
@@ -268,11 +266,11 @@ describe('ChatSidebar pinning', () => {
 
     render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={[{ id: 'chat-1', title: 'Trip to Kyoto' }]}
           open={false}
           collapsed={false}
-          drawerRef={createRef<HTMLDivElement>()}
+         
           onNewChat={vi.fn()}
           onRenameChat={vi.fn().mockResolvedValue(undefined)}
           onPinChat={onPinChat}
@@ -296,7 +294,7 @@ describe('ChatSidebar loading states', () => {
   ) {
     return render(
       <MemoryRouter>
-        <ChatSidebar
+        <ChatSidebar drawerRef={createRef<HTMLElement>()}
           chats={chats}
           status={status}
           open={false}
@@ -307,7 +305,6 @@ describe('ChatSidebar loading states', () => {
           onSignOut={vi.fn()}
           onClose={vi.fn()}
           onCollapse={vi.fn()}
-          drawerRef={{ current: null }}
         />
       </MemoryRouter>,
     );

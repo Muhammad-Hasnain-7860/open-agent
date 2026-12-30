@@ -11,8 +11,8 @@ type Props = {
   chatId?: string;
   userName?: string;
   open: boolean;
+  drawerRef?: RefObject<HTMLElement | null>;
   collapsed: boolean;
-  drawerRef: RefObject<HTMLElement | null>;
   onNewChat: () => void;
   onRenameChat: (chatId: string, title: string) => Promise<void>;
   onPinChat: (chatId: string, pinned: boolean) => Promise<void>;
@@ -56,8 +56,8 @@ export function ChatSidebar({
   chatId,
   userName,
   open,
-  collapsed,
   drawerRef,
+  collapsed,
   onNewChat,
   onRenameChat,
   onPinChat,
@@ -75,6 +75,7 @@ export function ChatSidebar({
 
   const search = query.trim().toLowerCase();
 
+  const mobileOpen = open && window.matchMedia('(max-width: 767px)').matches;
   const visibleChats = search
     ? chats.filter((chat) =>
         (chat.title || 'New chat').toLowerCase().includes(search),

@@ -1,32 +1,37 @@
+import type { RefObject } from 'react';
 import { useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import type { Message } from '../api/chats.ts';
 import { chatToMarkdown, chatTitleToFilename } from '../utils/chatMarkdown.ts';
-import type { RefObject } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError, exportUserData } from '../api/client.ts';
 type Props = {
   title: string;
   sidebarCollapsed: boolean;
+  menuButtonRef?: RefObject<HTMLButtonElement | null>;
   onMenuClick: () => void;
+  onSearchClick: () => void;
   messages?: readonly Message[];
   onShortcutsClick?: () => void;
   busy?: boolean;
-  menuButtonRef : RefObject<HTMLButtonElement | null>
 };
+
 
 export function AppHeader({
   title,
   sidebarCollapsed,
+  menuButtonRef,
   onMenuClick,
+  onSearchClick,
+  onShortcutsClick,
   messages = [],
   busy = false,
-  menuButtonRef,
-  onShortcutsClick,
 }: Props) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+
   function exportChat() {
     if (messages.length === 0 || busy) return;
 
@@ -59,6 +64,10 @@ export function AppHeader({
         <Icon name="panel" />
       </IconButton>
       <p className="min-w-0 flex-1 truncate px-2 text-[15px] font-medium">{title}</p>
+
+      <IconButton label="Search messages" onClick={onSearchClick}>
+        <Icon name="search" />
+      </IconButton>
       {exportError && (
         <p role="alert" className="text-xs text-danger">
           {exportError}
@@ -85,6 +94,14 @@ export function AppHeader({
         </IconButton>
       )}
       <ThemeToggle />
+      <Link
+        to="/settings"
+        aria-label="Settings"
+        title="Settings"
+        className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-hover hover:text-text"
+      >
+        <Icon name="user" />
+      </Link>
     </header>
   );
 }
